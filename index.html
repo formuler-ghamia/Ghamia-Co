@@ -346,6 +346,29 @@ var WHATSAPP = "212721379888";
 var ACCESS_KEY = "bd3f2eef-32d0-4b8d-bfdb-c90e4038031c";
 // رابط Google Apps Script (Web app) باش الطلب يمشي لجدول Zbayn / URL du Web App Google Apps Script (onglet Zbayn). Vide = désactivé
 var SHEET_URL = "https://script.google.com/macros/s/AKfycbyYviobICqKAzhdsgLBAcCu8QLIJqb4zbyIomBBqfPADqPVLy8-izEqKT0zkhCj2TZ9Pw/exec";
+/* ===== Suivi des visites -> Google Sheets (onglet "Visites") : colle ici le lien du 2e script ===== */
+var VISIT_URL="https://script.google.com/macros/s/AKfycbwVv0pe8X7jWfO8obSWBM797LPupr9BE3AvyVRsYMJwWGMlHADPxELGGIfL6FLrUg2jxg/exec";
+var TK=(function(){var o={vid:"",last:"",first:true,gp:null,newV:true},now=Date.now();
+  function mk(){return "v"+now.toString(36)+Math.random().toString(36).slice(2,8);}
+  try{o.vid=localStorage.getItem("gc_vid")||"";if(!o.vid){o.vid=mk();localStorage.setItem("gc_vid",o.vid);}}catch(e){o.vid=mk();}
+  try{var ls=+localStorage.getItem("gc_seen")||0;o.newV=(now-ls)>1800000;localStorage.setItem("gc_seen",String(now));}catch(e){}
+  return o;})();
+/* Proprietaire : ouvre le lien du formulaire avec ?admin a la fin (1 seule fois par appareil) => tes visites ne sont plus comptees. ?admin=0 pour annuler. */
+try{var qa_=new URLSearchParams(location.search);if(qa_.has("admin")){if(qa_.get("admin")==="0")localStorage.removeItem("gc_owner");else localStorage.setItem("gc_owner","1");}}catch(e){}
+function isOwner(){try{return localStorage.getItem("gc_owner")==="1";}catch(e){return false;}}
+function trk(stage,conf){
+  if(!VISIT_URL||isOwner())return;
+  var sig=stage+"|"+(conf?1:0)+"|"+lang;if(sig===TK.last)return;TK.last=sig;
+  if(!TK.gp)TK.gp=Promise.race([fetch("https://ipwho.is/").then(function(r){return r.json();}).then(function(j){return {ville:j.city||"",pays:j.country||""};}),new Promise(function(r){setTimeout(function(){r({});},2500);})]).catch(function(){return {};});
+  TK.gp.then(function(g){
+    var src="Direct";try{var q=new URLSearchParams(location.search);src=q.get("utm_source")||(q.get("fbclid")?"Facebook Ads":"")||(document.referrer?new URL(document.referrer).hostname:"Direct");}catch(e){}
+    var o={action:"visit",vid:TK.vid,nv:TK.first&&TK.newV,ville:g.ville||"",pays:g.pays||"",device:/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?"Mobile":"PC",lang:lang,src:src,stage:stage,conf:!!conf};
+    TK.first=false;
+    try{localStorage.setItem("gc_seen",String(Date.now()));}catch(e){}
+    try{fetch(VISIT_URL,{method:"POST",mode:"no-cors",keepalive:true,body:JSON.stringify(o)});}catch(e){}
+  });
+}
+
 var LASTTOT = 0;
 // ثمن المتر بالدرهم (التوب + الخدمة) والسكة / Prix par mètre en DH : tissu+façon (sh transparent, md moyen, dk occultant) et seka (man manuel, cord cordon, wave vague)
 var PRICE = {t:{sh:579,md:579,dk:579}, r:{man:0,cord:0,other:0}};
@@ -550,6 +573,7 @@ function applyLang(){
   rows();
 }
 function render(){
+  try{trk(done?"Confirmé":"Étape "+(idx+1),done);}catch(e){}
   m.classList.toggle("nolang",!lang);m.classList.toggle("fin",done);var gmE=document.getElementById("gm");if(gmE)gmE.classList.toggle("hide",!done);var hwE=document.getElementById("how");if(hwE)hwE.classList.toggle("hide",!(lang&&!done&&path()[idx]==="4"));var agE=document.getElementById("agrw");if(agE)agE.classList.toggle("hide",!(lang&&!done&&path()[idx]==="4"));
   if(!lang||done){qa(".step").forEach(function(s){s.classList.toggle("on",done?s.dataset.s==="10":s.dataset.s==="0");});return;}
   var p=path(),n=p[idx],bar=document.getElementById("bar");
@@ -592,7 +616,7 @@ document.getElementById("nx").onclick=function(){
   var data={access_key:ACCESS_KEY,subject:"طلب ستائر جديد - Ghamia & Co",from_name:"Ghamia & Co",
     "اللغة":({ar:"العربية",fr:"Français",en:"English"})[lang],"الاسم":val("nom"),"الهاتف":tel(),"المدينة":val("ville"),
     "السؤال":qo?val("qt"):"—"};
-  try{fbq("track","Lead",{content_name:"Rideaux sur mesure"});}catch(e){}
+  try{fbq("track","Lead",{content_name:"Rideaux sur mesure"});}catch(e){}try{trk("Confirmé",true);}catch(e){}
   if(SHEET_URL){try{fetch(SHEET_URL,{method:"POST",mode:"no-cors",body:JSON.stringify({nom:val("nom"),tel:tel(),ville:val("ville"),sait:"La",hauteur:"",largeur:"",fenetres:"",langue:lang,tissu:"",seka:"",prix:"",qoui:qo?"Iyeh":"La",question:qo?val("qt"):""})});}catch(e){}}
   var nx=this;nx.disabled=true;
   function send(n){var again=function(){if(n>0)setTimeout(function(){send(n-1);},1500);};
